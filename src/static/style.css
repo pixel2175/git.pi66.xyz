@@ -18,7 +18,7 @@
 	--display: "Dela Gothic One", "Zen Maru Gothic", sans-serif;
 	--body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Yu Gothic", system-ui, sans-serif;
 	--mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-	--width: min(100% - 2rem, 60rem);
+	--width: 60rem;
 ;
 
 	--bg: #12131c;
@@ -58,9 +58,8 @@ body {
 	background-color: var(--bg);
 	color: var(--fg);
 	font: 500 1.05rem/1.75 var(--body);
+
 	min-height: 100dvh;
-	display: flex;
-	flex-direction: column;
 }
 
 a { color: var(--cobalt); text-decoration: none; }
@@ -391,6 +390,8 @@ main:has(.lost) .panel { max-width: 20rem; margin: 2.5rem auto 0; transform: rot
 
 @media (max-width: 640px) {
 	html { font-size: 70% !important; }
+	p,a { font-size: 110% !important;}
+	.top { flex-direction: column; align-items: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
