@@ -1,11 +1,11 @@
 [project]
   name = "git.pi66.xyz"
   version = "0.1.0"
-  description = "A web interface for the pi66.xyt Git server"
+  description = "A web interface for the pi66.xyz Git server"
 
 [tree]
-  markdown     = "md"
+  markdown     = "src/md"
   templates    = "src/templates"
   plugins      = "src/plugins"
   draft_dest   = "draft"
-  release_dest = "/srv/www/git.pi66.xyz/public/html"
+  release_dest = "public/html"

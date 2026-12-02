@@ -1,14 +1,12 @@
-{% set title = "Pixel - " ~ repo.name ~ " refs" %}
+{% set title = repo.name ~ " refs - Pi66" %}
+{% set tab = "refs" %}
 {% set before_main %}
-
 {% include "repo-nav.md" %}
-
-{% endset  %}
+{% endset %}
 
 {% set page_content %}
 
-
-### Branches
+## Branches
 
 | Name | Commit | Date | Message |
 |---|---|---|---|
@@ -17,7 +15,7 @@
 {% endfor %}
 
 {% if repo.refs.tags %}
-### Tags
+## Tags
 
 | Name | Commit | Date | Message |
 |---|---|---|---|

@@ -1,9 +1,8 @@
-{% set title = "Pixel - " ~ repo.name ~ " license" %}
+{% set title = repo.name ~ " license - Pi66" %}
+{% set tab = "license" %}
 {% set before_main %}
-
 {% include "repo-nav.md" %}
-
-{% endset  %}
+{% endset %}
 
 {% set page_content %}
 

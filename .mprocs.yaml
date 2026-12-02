@@ -1,0 +1,9 @@
+procs:
+  merodi:
+    shell: merodi watch
+
+  server:
+    shell: live-server ./draft/ --mount=/static:./src/static/ --port=3000
+
+  tailwind:
+      shell: npm run tw:watch

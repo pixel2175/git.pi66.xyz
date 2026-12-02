@@ -1,1 +1,5 @@
 draft/
+src/static/css/
+src/static/fonts/
+src/static/fonts.css
+node_modules/

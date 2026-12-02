@@ -1,18 +1,17 @@
-{% set title = "Pixel - " ~ repo.name ~ " files" %}
+{% set title = repo.name ~ " files - Pi66" %}
+{% set tab = "files" %}
 {% set before_main %}
-
 {% include "repo-nav.md" %}
-
-{% endset  %}
+{% endset %}
 
 {% set page_content %}
-
 
 | File | Size |
 |---|---|
 {% for f in repo.files -%}
-| [**{{ f.path }}**]({{ f.url }}) | {{ f.size }} |
+| [{{ f.path }}]({{ f.url }}) | {{ f.size }} |
 {% endfor %}
+{.files-table}
 
 {% endset %}
 

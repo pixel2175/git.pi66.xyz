@@ -1,46 +1,44 @@
-{% set metas = {"viewport": "width=device-width, initial-scale=1.0", "description": "A web interface for the pi66.xyz Git server", "author": "Pi66", "theme-color": "#000000"} %}
-{% set styles = ["/static/css/style.css"] %}
-{% set scripts = ["https://cdn.jsdelivr.net/npm/@tailwindcss/browser", "/static/js/script.js"] %}
+{% document title=title|default("Git - Pi66") lang="en" %}
 
-{% document title=title|default("Pixel - Git") lang="en" %}
-{% for name in metas %}
-{% meta name=name content=metas[name] %}
-{% endfor %}
-{% for href in styles %}
-{% style href %}
-{% endfor %}
-{% for src in scripts %}
-{% script src %}
-{% endfor %}
+{% meta name="viewport" content="width=device-width, initial-scale=1" %}
+{% meta name="description" content="Pi66 - A web interface for browsing my Git repos." %}
+{% meta name="theme-color" content="#ece3b4" %}
 
-<header class="py-2.5 justify-between h-12 px-3 border-[#333] border flex items-center">
+{% meta property="og:title" content=page_title %}
+{% meta property="og:description" content="Pi66 - A web interface for browsing my Git repos." %}
+{% meta property="og:image" content="/static/img/ado-smiling.jpg" %}
+{% meta property="og:type" content="website" %}
+{% meta property="og:site_name" content="Pi66 Git Server" %}
+{% meta property="og:url" content="https://git.pi66.xyz" %}
 
-[![](/static/icons/lain.gif)](/)
+{% style "/static/fonts.css" %}
+{% style "/static/css/tailwind.css" %}
+{% style "/static/style.css" %}
 
-# Pi66 {.pi66-title}
-
-[Home](/) | [Repos](https://git.pi66.xyz) | [About](/about) | [Blog](https://blog.pi66.xyz) | [Gaza](/gaza)
-
+<header class="top">
+<a class="logo" href="https://pi66.xyz">Pi66</a>
+<nav>
+<a href="https://pi66.xyz">Home</a>
+<a href="/" class="on" aria-current="page">Repos</a>
+<a href="https://pi66.xyz/about.html">About</a>
+<a href="https://pi66.xyz/gaza.html">Gaza</a>
+</nav>
 </header>
+<main>
 
-<div class="main-parent flex flex-col flex-1 min-h-0 p-3 my-2 border border-[#333] overflow-hidden">
 {{ before_main }}
 
-<main class="flex-1 min-h-0 overflow-y-auto">
+{% if tab %}
+{% include "tabs.md" %}
+
+---
+
 {{ page_content }}
+{% else %}
+{{ page_content }}
+{% endif %}
+
 </main>
-</div>
-
-<center>
-
-// Created by **Pi66**
-
-// Copyright ©Pi66 2026
-</center>
-<br>
-
-<nav>
-
-[Home](https://pi66.xyz) | [Repos](https://git.pi66.xyz) | [About](https://pi66.xyz/about) | [Blog](https://blog.pi66.xyz) | [Gaza](https://pi66.xyz/gaza)
-
-</nav>
+<footer class="foot">
+<p>// Created by Pi66 · © 2026</p>
+</footer>

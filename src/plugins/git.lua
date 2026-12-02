@@ -1,21 +1,13 @@
+-- Reads git repositories. Nothing here writes pages.
+local sh = require("sh")
 
 local M = {}
 
 local PATCH_LIMIT = 256 * 1024
+local DATE = "--date='format:%Y-%m-%d %H:%M'"
 
-local function sh(s)
-	return "'" .. s:gsub("'", "'\\''") .. "'"
-end
-
-local function run(path, args)
-	local pipe = io.popen("git -c core.quotepath=false -C " .. sh(path) .. " " .. args .. " 2>/dev/null")
-	local out = pipe:read("*a")
-	pipe:close()
-	return out
-end
-
-local function trim(s)
-	return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+local function git(path, args)
+	return sh.run("git -c core.quotepath=false -C " .. sh.q(path) .. " " .. args)
 end
 
 local function split(s, sep)
@@ -26,8 +18,9 @@ local function split(s, sep)
 	return fields
 end
 
+-- Escape text so it is safe inside generated Markdown.
 local function esc(s)
-	return (s:gsub("[&<>\"|`*_%[%]]", function(c)
+	return (s:gsub("[&<>\"|`*_%[%]{}\\]", function(c)
 		return "&#" .. c:byte() .. ";"
 	end))
 end
@@ -47,122 +40,154 @@ local function human(bytes)
 	return i == 1 and bytes .. "B" or string.format("%.1f%s", bytes, units[i])
 end
 
-local colors = { ["+"] = "text-green-400", ["-"] = "text-red-400", ["@"] = "text-cyan-400" }
+local classes = { ["+"] = "add", ["-"] = "del", ["@"] = "hunk" }
 
 local function color(patch)
 	return (patch:gsub("[^\n]+", function(line)
-		local c = colors[line:sub(1, 1)]
-		return c and string.format('<span class="%s">%s</span>', c, line) or line
+		local class = classes[line:sub(1, 1)]
+		return class and string.format('<span class="%s">%s</span>', class, line) or line
 	end))
 end
 
-function M.load(path)
-	local log = run(path, "log --all --numstat --abbrev=8 --date='format:%Y-%m-%d %H:%M'"
-		.. " --format='%x1e%H%x1f%h%x1f%p%x1f%an%x1f%ad%x1f%s%x1f%b%x1d'")
+function M.gitdir(path)
+	return sh.trim(git(path, "rev-parse --absolute-git-dir"))
+end
 
+function M.name(path)
+	local name = (path:gsub("/+$", "")):match("([^/]+)$")
+	return (name:gsub("%.git$", ""))
+end
+
+function M.description(path)
+	local text = sh.read(M.gitdir(path) .. "/description") or ""
+	text = sh.trim(text)
+	return text:match("^Unnamed repository") and "" or text
+end
+
+-- Cheap text that changes whenever a ref, HEAD or the description changes.
+function M.signature(path)
+	return git(path, "for-each-ref --format='%(objectname) %(refname)'")
+		.. git(path, "symbolic-ref -q HEAD")
+		.. M.description(path)
+end
+
+-- Seconds as a short duration: "5 min", "3 h", "2 d", "4 mo", "1 y".
+function M.age(secs)
+	local units = { { 31536000, "y" }, { 2592000, "mo" }, { 86400, "d" }, { 3600, "h" }, { 60, "min" } }
+	for _, unit in ipairs(units) do
+		if secs >= unit[1] then
+			return math.floor(secs / unit[1])  .. unit[2]
+		end
+	end
+	return "now"
+end
+
+-- Enough for the index page. Returns nil for a repository with no commits.
+function M.summary(path)
+	local stamp = sh.trim(git(path, "log -1 --all --format='%at'"))
+	local time = tonumber(stamp)
+	if not time then
+		return nil
+	end
+	local name = M.name(path)
+	return {
+		name = name,
+		slug = name:lower(),
+		path = path,
+		description = esc(M.description(path)),
+		time = time,
+		age = M.age(os.time() - time),
+	}
+end
+
+local function parse_commits(log)
 	local commits = {}
 
-	for record in (log .. "\30"):gmatch("\30(.-)\30") do
+	for record in log:gmatch("\30([^\30]*)") do
 		local meta, file_list = record:match("^(.-)\29(.*)$")
 
 		if meta then
 			local f = split(meta, "\31")
-			local parents = {}
-			local files = {}
-			local added = 0
-			local removed = 0
-
-			for p in f[3]:gmatch("%S+") do
-				parents[#parents + 1] = p
-			end
+			local files, added, removed = {}, 0, 0
 
 			for line in file_list:gmatch("[^\n]+") do
-				local add, remove, filename =
-					line:match("^(%d+)\t(%d+)\t(.+)$")
+				local add, remove, filename = line:match("^(%d+)\t(%d+)\t(.+)$")
 
-				if add and remove then
-					add = tonumber(add)
-					remove = tonumber(remove)
-
-					local status
-
+				if add then
+					add, remove = tonumber(add), tonumber(remove)
+					local status = "M"
 					if add > 0 and remove == 0 then
 						status = "A"
 					elseif add == 0 and remove > 0 then
 						status = "D"
-					else
-						status = "M"
 					end
 
 					files[#files + 1] = {
 						name = esc(filename),
 						added = add,
 						removed = remove,
-						total = add + remove,
 						status = status,
 					}
-
-					added = added + add
-					removed = removed + remove
+					added, removed = added + add, removed + remove
 				end
 			end
 
 			commits[#commits + 1] = {
 				hash = f[1]:match("%x+"),
 				short = f[2],
-				parents = parents,
 				author = esc(f[4]),
 				date = f[5],
 				subject = esc(f[6]),
-				body = esc(trim(f[7])),
-
-				stats = {
-					files = files,
-					added = added,
-					removed = removed,
-					total = added + removed,
-				},
+				body = esc(sh.trim(f[7])),
+				stats = { files = files, added = added, removed = removed },
 			}
 		end
 	end
+
+	return commits
+end
+
+local function parse_refs(path, namespace)
+	local format = "%(HEAD)%09%(refname:short)%09%(objectname:short=8)"
+		.. "%09%(*objectname:short=8)%09%(creatordate:short)%09%(contents:subject)"
+	local list = {}
+
+	local out = git(path, "for-each-ref --sort=-creatordate --format='" .. format .. "' " .. namespace)
+	for line in out:gmatch("[^\n]+") do
+		local f = split(line, "\t")
+		list[#list + 1] = {
+			current = f[1] == "*",
+			name = esc(f[2]),
+			hash = f[4] ~= "" and f[4] or f[3],
+			date = f[5],
+			subject = esc(f[6]),
+		}
+	end
+	return list
+end
+
+-- Everything the repo pages need. Returns nil for a repository with no commits.
+function M.load(path)
+	local log = git(path, "log --all --numstat --abbrev=8 " .. DATE
+		.. " --format='%x1e%H%x1f%h%x1f%p%x1f%an%x1f%ad%x1f%s%x1f%b%x1d'")
+	local commits = parse_commits(log)
 
 	if #commits == 0 then
 		return nil
 	end
 
-	local name = path:gsub("/+$", ""):match("([^/]+)$")
-	name = name:gsub("%.git$", "")
-
-	local description = ""
-	local file = io.open(
-		trim(run(path, "rev-parse --absolute-git-dir")) .. "/description"
-	)
-
-	if file then
-		description = trim(file:read("*a"))
-		file:close()
-	end
-
-	if description:match("^Unnamed repository") then
-		description = ""
-	end
-
-	local ref =
-		run(path, "rev-parse -q --verify HEAD"):match("%x+")
-		and "HEAD"
-		or commits[1].hash
-
-	local function read(filename, markdown)
-		local content = run(path, "show " .. sh(ref .. ":" .. filename))
-		return markdown and content or "<pre>" .. esc(content) .. "</pre>"
-	end
-
+	local name = M.name(path)
 	local slug = name:lower()
+	local ref = git(path, "rev-parse -q --verify HEAD"):match("%x+") and "HEAD" or commits[1].hash
+
+	local function show(filename)
+		return git(path, "show " .. sh.q(ref .. ":" .. filename))
+	end
+
 	local files, readme, license = {}, nil, nil
 
-	for line in run(path, "ls-tree -r -l " .. ref):gmatch("[^\n]+") do
-		local size, filename =
-			line:match("^%d+ blob %x+%s+(%d+)\t(.+)$")
+	for line in git(path, "ls-tree -r -l " .. ref):gmatch("[^\n]+") do
+		local size, filename = line:match("^%d+ blob %x+%s+(%d+)\t(.+)$")
 
 		if filename then
 			files[#files + 1] = {
@@ -172,46 +197,11 @@ function M.load(path)
 			}
 
 			local lower = filename:lower()
-
-			if lower:match("^readme%.?%a*$") then
-				readme = readme or read(filename, lower:match("%.md$"))
-			elseif lower:match("^licen[sc]e%.?%a*$") then
-				license = license or read(filename, false)
+			if not readme and lower:match("^readme%.?%a*$") then
+				readme = lower:match("%.md$") and show(filename) or "<pre>" .. esc(show(filename)) .. "</pre>"
+			elseif not license and lower:match("^licen[sc]e%.?%a*$") then
+				license = "<pre>" .. esc(show(filename)) .. "</pre>"
 			end
-		end
-	end
-
-	local refs = {}
-
-	for kind, namespace in pairs({
-		branches = "refs/heads",
-		tags = "refs/tags",
-	}) do
-		refs[kind] = {}
-
-		local format =
-			"%(HEAD)%09%(refname:short)%09%(objectname:short=8)"
-			.. "%09%(*objectname:short=8)%09%(creatordate:short)"
-			.. "%09%(contents:subject)"
-
-		local out = run(
-			path,
-			"for-each-ref --sort=-creatordate --format='"
-				.. format
-				.. "' "
-				.. namespace
-		)
-
-		for line in out:gmatch("[^\n]+") do
-			local f = split(line, "\t")
-
-			refs[kind][#refs[kind] + 1] = {
-				current = f[1] == "*",
-				name = esc(f[2]),
-				hash = f[4] ~= "" and f[4] or f[3],
-				date = f[5],
-				subject = esc(f[6]),
-			}
 		end
 	end
 
@@ -220,54 +210,36 @@ function M.load(path)
 		slug = slug,
 		path = path,
 		ref = ref,
-		description = esc(description),
+		description = esc(M.description(path)),
 		commits = commits,
 		files = files,
-		refs = refs,
+		refs = { branches = parse_refs(path, "refs/heads"), tags = parse_refs(path, "refs/tags") },
 		readme = readme,
 		license = license,
 	}
 end
 
-local function split_lines(s, n)
-	local pos = 0
-	for _ = 1, n do
-		pos = s:find("\n", pos + 1, true)
-		if not pos then
-			return s, ""
-		end
-	end
-	return s:sub(1, pos), s:sub(pos + 1)
-end
-
+-- A commit with its colored patch.
 function M.show(repo, commit)
-	local out = run(repo.path, "show -m --first-parent --stat=100 --patch --format= " .. commit.hash)
-	local pos = out:find("\ndiff --git", 1, true)
-	local stat, patch
-	if pos then
-		stat, patch = out:sub(1, pos - 1), out:sub(pos + 1)
-	else
-		stat, patch = out, ""
-	end
+	local out = git(repo.path, "show -m --first-parent --patch --format= " .. commit.hash)
 
-	if #patch > PATCH_LIMIT then
-		patch = patch:sub(1, PATCH_LIMIT) .. "\n... diff truncated"
+	if #out > PATCH_LIMIT then
+		out = out:sub(1, PATCH_LIMIT) .. "\n... diff truncated"
 	end
 
 	local shown = {}
 	for key, value in pairs(commit) do
 		shown[key] = value
 	end
-	shown.stat = esc(trim(stat))
-	shown.patch = color(esc(patch))
-	shown.patch_head, shown.patch_rest = split_lines(shown.patch, 20)
-
+	shown.patch = color(esc(out))
 	return shown
 end
 
+-- Unpack the files of the repo into dir.
 function M.export(repo, dir)
-	os.execute("mkdir -p " .. sh(dir) .. " && git -C " .. sh(repo.path) .. " archive " .. repo.ref
-		.. " | tar -x -C " .. sh(dir))
+	sh.rm(dir)
+	sh.mkdirp(dir)
+	sh.exec("git -C " .. sh.q(repo.path) .. " archive " .. repo.ref .. " | tar -x -C " .. sh.q(dir))
 end
 
 return M
