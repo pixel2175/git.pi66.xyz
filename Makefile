@@ -9,7 +9,7 @@ pull:
 
 update: pull
 	@printf "\033[1;34m==>\033[0m Building...\n"
-	@npm run merodi hook update
+	@npm run release
 
 
 dev: build
