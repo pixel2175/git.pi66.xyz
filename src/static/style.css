@@ -210,8 +210,9 @@ table :is(th, td):last-child {
 	text-align: right;
 }
 table {
+	max-width: 100%;
 	width: 100%;
-	table-layout: auto;
+	table-layout: fixed;
 	margin: 0 0 1.5rem;
 	border-collapse: collapse;
 	font-size: 0.95rem;
@@ -235,11 +236,14 @@ td {
 }
 
 .repos {
-	th:nth-child(2),
-	td:nth-child(2) {
-		width: 100%;
-	}
+    th:nth-child(2),
+    td:nth-child(2) {
+        width: 50%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
+
 td:first-child,
 td:last-child {
 	white-space: normal;
