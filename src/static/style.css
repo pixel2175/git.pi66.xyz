@@ -273,6 +273,12 @@ tbody tr:hover {
 td a { font-weight: 700; }
 
 
+/* "Show more" on the commits page */
+
+button.btn { font: 700 1rem var(--body); cursor: pointer; }
+button.btn[hidden] { display: none; }
+button.btn:disabled { opacity: 0.6; cursor: wait; }
+
 .files-table {
 	th:nth-child(1),
 	td:nth-child(1) {

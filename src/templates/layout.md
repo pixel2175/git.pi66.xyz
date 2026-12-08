@@ -19,7 +19,8 @@
 <a class="logo" href="https://pi66.xyz">Pi66</a>
 <nav>
 <a href="https://pi66.xyz">Home</a>
-<a href="/" class="on" aria-current="page">Repos</a>
+<a href="/"{% if nav != "commits" %} class="on" aria-current="page"{% endif %}>Repos</a>
+<a href="/commits"{% if nav == "commits" %} class="on" aria-current="page"{% endif %}>Commits</a>
 <a href="https://pi66.xyz/about.html">About</a>
 <a href="https://pi66.xyz/gaza.html">Gaza</a>
 </nav>
