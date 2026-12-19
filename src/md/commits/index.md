@@ -3,17 +3,19 @@
 {% script "/static/js/commits.js" %}
 {% set page_content %}
 
-# Commits
+:::: section {.sec}
 
-My latest commits on [GitHub](https://github.com/pixel2175).
-{.lead}
+## Latest commits
 
-Loading commits...
-{id="gh-status"}
+my latest commits on [GitHub](https://github.com/pixel2175).
+
+<p id="gh-status">Loading commits...</p>
 
 <noscript>Enable JavaScript to load the commits.</noscript>
 
-<button id="gh-more" class="btn" type="button" hidden>Show more</button>
+<p><button id="gh-more" class="btn" type="button" hidden>Show more</button></p>
+
+::::
 
 {% endset %}
 

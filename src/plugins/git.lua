@@ -1,4 +1,3 @@
--- Reads git repositories. Nothing here writes pages.
 local sh = require("sh")
 
 local M = {}
@@ -18,7 +17,6 @@ local function split(s, sep)
 	return fields
 end
 
--- Escape text so it is safe inside generated Markdown.
 local function esc(s)
 	return (s:gsub("[&<>\"|`*_%[%]{}\\]", function(c)
 		return "&#" .. c:byte() .. ";"
@@ -37,14 +35,24 @@ local function human(bytes)
 	while bytes >= 1024 and i < #units do
 		bytes, i = bytes / 1024, i + 1
 	end
-	return i == 1 and bytes .. "B" or string.format("%.1f%s", bytes, units[i])
+	return i == 1 and bytes .. " B" or string.format("%.1f %s", bytes, units[i])
 end
 
-local classes = { ["+"] = "add", ["-"] = "del", ["@"] = "hunk" }
+local classes = { ["+"] = "add", ["-"] = "del" }
 
 local function color(patch)
+	local header = false
 	return (patch:gsub("[^\n]+", function(line)
-		local class = classes[line:sub(1, 1)]
+		local class
+		if line:sub(1, 10) == "diff --git" then
+			header, class = true, "meta"
+		elseif line:sub(1, 2) == "@@" then
+			header, class = false, "hunk"
+		elseif header then
+			class = "meta"
+		else
+			class = classes[line:sub(1, 1)]
+		end
 		return class and string.format('<span class="%s">%s</span>', class, line) or line
 	end))
 end
@@ -64,28 +72,24 @@ function M.description(path)
 	return text:match("^Unnamed repository") and "" or text
 end
 
--- Cheap text that changes whenever a ref, HEAD or the description changes.
 function M.signature(path)
 	return git(path, "for-each-ref --format='%(objectname) %(refname)'")
 		.. git(path, "symbolic-ref -q HEAD")
 		.. M.description(path)
 end
 
--- Seconds as a short duration: "5 min", "3 h", "2 d", "4 mo", "1 y".
 function M.age(secs)
 	local units = { { 31536000, "y" }, { 2592000, "mo" }, { 86400, "d" }, { 3600, "h" }, { 60, "min" } }
 	for _, unit in ipairs(units) do
 		if secs >= unit[1] then
-			return math.floor(secs / unit[1])  .. unit[2]
+			return math.floor(secs / unit[1]) .. " " .. unit[2]
 		end
 	end
 	return "now"
 end
 
--- Enough for the index page. Returns nil for a repository with no commits.
 function M.summary(path)
-	local stamp = sh.trim(git(path, "log -1 --all --format='%at'"))
-	local time = tonumber(stamp)
+	local time = tonumber(sh.trim(git(path, "log -1 --all --format='%ct'")))
 	if not time then
 		return nil
 	end
@@ -96,7 +100,7 @@ function M.summary(path)
 		path = path,
 		description = esc(M.description(path)),
 		time = time,
-		age = M.age(os.time() - time),
+		age = M.age(math.max(os.time() - time, 0)),
 	}
 end
 
@@ -111,15 +115,19 @@ local function parse_commits(log)
 			local files, added, removed = {}, 0, 0
 
 			for line in file_list:gmatch("[^\n]+") do
-				local add, remove, filename = line:match("^(%d+)\t(%d+)\t(.+)$")
+				local add, remove, filename = line:match("^([%d%-]+)\t([%d%-]+)\t(.+)$")
 
 				if add then
-					add, remove = tonumber(add), tonumber(remove)
 					local status = "M"
-					if add > 0 and remove == 0 then
-						status = "A"
-					elseif add == 0 and remove > 0 then
-						status = "D"
+					if add == "-" then
+						status, add, remove = "bin", 0, 0
+					else
+						add, remove = tonumber(add), tonumber(remove)
+						if add > 0 and remove == 0 then
+							status = "A"
+						elseif add == 0 and remove > 0 then
+							status = "D"
+						end
 					end
 
 					files[#files + 1] = {
@@ -166,7 +174,6 @@ local function parse_refs(path, namespace)
 	return list
 end
 
--- Everything the repo pages need. Returns nil for a repository with no commits.
 function M.load(path)
 	local log = git(path, "log --all --numstat --abbrev=8 " .. DATE
 		.. " --format='%x1e%H%x1f%h%x1f%p%x1f%an%x1f%ad%x1f%s%x1f%b%x1d'")
@@ -219,12 +226,11 @@ function M.load(path)
 	}
 end
 
--- A commit with its colored patch.
 function M.show(repo, commit)
 	local out = git(repo.path, "show -m --first-parent --patch --format= " .. commit.hash)
 
 	if #out > PATCH_LIMIT then
-		out = out:sub(1, PATCH_LIMIT) .. "\n... diff truncated"
+		out = (out:sub(1, PATCH_LIMIT):gsub("\n[^\n]*$", "")) .. "\n... diff truncated"
 	end
 
 	local shown = {}
@@ -232,10 +238,11 @@ function M.show(repo, commit)
 		shown[key] = value
 	end
 	shown.patch = color(esc(out))
+	shown.diff_pre = '<pre class="diff"><code>' .. shown.patch .. "</code></pre>"
+	shown.body_pre = shown.body ~= "" and '<pre class="body">' .. shown.body .. "</pre>" or ""
 	return shown
 end
 
--- Unpack the files of the repo into dir.
 function M.export(repo, dir)
 	sh.rm(dir)
 	sh.mkdirp(dir)

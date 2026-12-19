@@ -1,13 +1,3 @@
-merodi.hook("help", function ()
-	print("merodi hook build              everything (what \"merodi build\" does for repos)")
-	print("merodi hook update [repo...]   add missing commits, refresh pages and the index")
-	print("merodi hook rebuild [repo...]  write every page again")
-	print("merodi hook index              refresh the index page only")
-	print("merodi hook prune              remove output of deleted repositories")
-	print("merodi hook static             copy the static files")
-	print("merodi hook list               show repositories and how many pages exist")
-end)
-
 local sh = require("sh")
 local git = require("git")
 local repos = require("repos")
@@ -35,7 +25,17 @@ local function hook(name, fn)
 	merodi.hook(name, safe(name, fn))
 end
 
--- Repository names from the command line to paths.
+hook("help", function()
+	print("merodi hook build              everything, like merodi build")
+	print("merodi hook update [repo...]   add missing commits, refresh pages and the index")
+	print("merodi hook rebuild [repo...]  write every page again")
+	print("merodi hook index              refresh the index page only")
+	print("merodi hook prune              remove output of deleted repositories")
+	print("merodi hook static             copy the static files")
+	print("merodi hook list               show repositories and how many pages exist")
+	print("merodi hook changed MODE PATH  what watch does for one changed file, without the server")
+end)
+
 local function resolve(args)
 	if #args == 0 then
 		return nil
@@ -52,7 +52,7 @@ local function resolve(args)
 end
 
 local function update(args, full)
-	site.update_many(resolve(args), full)
+	site.update_many(resolve(args), { full = full })
 	site.index()
 end
 
@@ -89,10 +89,30 @@ hook("list", function()
 	end
 end)
 
-local watched = {}
+local watched
+
+local function watch_targets()
+	if not watched then
+		watched = {}
+		for _, path in ipairs(repos.paths()) do
+			local gitdir = git.gitdir(path)
+			if gitdir ~= "" then
+				watched[#watched + 1] = { gitdir = gitdir, path = path }
+			end
+		end
+	end
+	return watched
+end
 
 local function under(path, dir)
 	return path:sub(1, #dir + 1) == dir .. "/"
+end
+
+-- editor leftovers (swap, backup, vim's 4913 probe) are not source files
+local function noise(path)
+	local base = path:match("([^/]+)$") or path
+	return base:match("^%.") or base:match("~$") or base:match("%.sw[a-p]$")
+		or base == "4913" or base:match("%.lock$") or base:match("%.tmp$")
 end
 
 local function merodi_build()
@@ -100,63 +120,85 @@ local function merodi_build()
 	if exe == "" then
 		exe = "merodi"
 	end
-	sh.exec(sh.q(exe) .. " build" .. (config.release and " --release" or ""))
+	sh.exec("MERODI_FAST=1 " .. sh.q(exe) .. " build" .. (config.release and " --release" or ""))
 end
 
 function M.watch_setup()
-	for _, dir in ipairs({ config.markdown, config.templates, config.static_src, config.plugins }) do
-		merodi.watch.add(dir)
+	merodi.watch.http(config.http.host, config.http.port)
+
+	merodi.watch.add(config.plugins)
+	for _, dir in ipairs({ config.markdown, config.templates, config.static_src }) do
+		merodi.watch.add_recursive(dir)
 	end
 
 	for _, root in ipairs(config.roots) do
 		merodi.watch.add(root)
 	end
 
-	for _, path in ipairs(repos.paths()) do
-		local gitdir = git.gitdir(path)
-		if gitdir ~= "" then
-			watched[#watched + 1] = { gitdir = gitdir, path = path }
-			merodi.watch.add(gitdir)
-			for _, ns in ipairs({ "refs/heads", "refs/tags" }) do
-				if sh.isdir(gitdir .. "/" .. ns) then
-					for _, dir in ipairs(sh.dirs(gitdir .. "/" .. ns)) do
-						merodi.watch.add(dir)
-					end
+	for _, target in ipairs(watch_targets()) do
+		merodi.watch.add(target.gitdir)
+		for _, ns in ipairs({ "refs/heads", "refs/tags" }) do
+			if sh.isdir(target.gitdir .. "/" .. ns) then
+				for _, dir in ipairs(sh.dirs(target.gitdir .. "/" .. ns)) do
+					merodi.watch.add(dir)
 				end
 			end
 		end
 	end
 end
 
-hook("on_start_watching", function()
-	log.info("watching " .. #watched .. " repo(s)")
-	merodi_build()
-end)
-
-hook("on_file_changed", function(mode, path)
-	if mode == "CHMOD" or path:match("%.lock$") then
-		return
+-- One changed file, and only the work that file needs:
+--   src/templates/*   the pages made from that template (and what includes it)
+--   src/md/*          that one page
+--   src/static/*      that one file
+--   a repo's git dir  that repo and the index
+-- Returns true when something was written, so the browser reloads only then.
+function M.changed(mode, path)
+	if mode == "CHMOD" or noise(path) then
+		return false
 	end
 
 	if under(path, config.plugins) then
 		log.warn("plugins changed, restart merodi watch")
+		return false
 	elseif under(path, config.templates) then
-		site.update_many(nil)
-		site.index()
+		return site.templates()
 	elseif under(path, config.static_src) then
-		site.static()
+		return site.static_file(mode, path)
 	elseif under(path, config.markdown) then
-		merodi_build()
-	else
-		for _, repo in ipairs(watched) do
-			if path == repo.gitdir or under(path, repo.gitdir) then
-				site.update(repo.path)
-				site.index()
-				return
-			end
-		end
-		site.all()
+		return site.page(mode, path)
 	end
+
+	for _, repo in ipairs(watch_targets()) do
+		if path == repo.gitdir or under(path, repo.gitdir) then
+			site.update(repo.path, { fast = true })
+			site.index()
+			return true
+		end
+	end
+
+	-- a repo was added or removed under GIT_REPOS
+	watched = nil
+	site.sync({ fast = true })
+	return true
+end
+
+hook("on_start_watching", function()
+	log.info("watching " .. #watch_targets() .. " repo(s) on http://" .. config.http.host .. ":" .. config.http.port)
+	merodi_build()
+end)
+
+hook("on_file_changed", function(mode, path, server)
+	if M.changed(mode, path) and server then
+		server.reload()
+	end
+end)
+
+hook("changed", function(mode, path)
+	if not mode or not path then
+		error("usage: merodi hook changed MODE PATH   (MODE: WRITE, CREATE, REMOVE)")
+	end
+	log.info(M.changed(mode, path) and "changed" or "nothing to do")
 end)
 
 return M

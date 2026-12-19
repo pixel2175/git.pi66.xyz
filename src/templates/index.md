@@ -1,24 +1,12 @@
 {% set title = "Git - Pi66" %}
+{% set nav = "repos" %}
 {% set page_content %}
 
-::: div {.hero }
+:::: section {.sec}
 
-::: div { .flex  .items-center .gap-8 .mb-6}
+## Repositories
 
-![Ado in a black sweater carrying a bag :)](/static/img/ado-smiling.jpg){width="1000" height="1000"}
-{.panel .hero-img}
-
-::: div
-# Git
-
-A web interface for browsing my Git server.
-{.lead}
-
-
-:::
-:::
-
-
+::: div {.scroll}
 
 | Repository | Description | Last commit |
 |---|---|---|
@@ -27,6 +15,10 @@ A web interface for browsing my Git server.
 {% endfor %}
 
 {.repos}
+
+:::
+
+::::
 
 {% endset %}
 

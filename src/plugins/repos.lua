@@ -1,4 +1,3 @@
--- Finds the repositories inside the GIT_REPOS folders.
 local sh = require("sh")
 local git = require("git")
 local config = require("config")
@@ -11,7 +10,6 @@ function M.check()
 	end
 end
 
--- Every folder inside the roots, sorted.
 function M.paths()
 	M.check()
 	local list = {}
@@ -27,7 +25,6 @@ function M.paths()
 	return list
 end
 
--- Accepts a repository name ("walrs", "walrs.git") or a path to it.
 function M.find(arg)
 	local wanted = git.name(arg):lower()
 	for _, path in ipairs(M.paths()) do

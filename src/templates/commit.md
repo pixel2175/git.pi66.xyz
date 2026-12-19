@@ -1,4 +1,5 @@
 {% set title = repo.name ~ " " ~ commit.short ~ " - Pi66" %}
+{% set nav = "repos" %}
 {% set tab = "commits" %}
 {% set before_main %}
 {% include "repo-nav.md" %}
@@ -6,33 +7,50 @@
 
 {% set page_content %}
 
-### {{ commit.subject }}
+:::: section {.sec}
 
-| | |
-|-|-|
-| **Author:** | {{ commit.author }} |
-| **Date:**   | {{ commit.date }} |
-| **Commit:** | {{ commit.short }} |
+## {{ commit.subject }}
 
-{.commit-meta}
+Author
+: {{ commit.author }}
 
-{% if commit.body %}
-```
-{{ commit.body }}
-```
+Date
+: {{ commit.date }}
+
+Commit
+: {{ commit.short }}
+
+{.meta}
+
+{% if commit.body_pre %}
+{{ commit.body_pre|safe }}
 {% endif %}
 
+::::
+
+:::: section {.sec}
+
 ## Stat
+
+::: div {.scroll}
 
 | File | + | - |
 |---|---|---|
 {% for file in commit.stats.files -%}
-| **{{ file.status }}** {{ "  " }}  {{ file.name }} | <span class="add">+{{ file.added|int }}</span> | <span class="del">-{{ file.removed|int }}</span> |
+| [{{ file.status }}]{.st} {{ file.name }} | [+{{ file.added|int }}]{.add} | [-{{ file.removed|int }}]{.del} |
 {% endfor %}
+
+:::
+
+::::
+
+:::: section {.sec}
 
 ## Diff
 
-<pre><code>{{ commit.patch|safe }}</code></pre>
+{{ commit.diff_pre|safe }}
+
+::::
 
 {% endset %}
 

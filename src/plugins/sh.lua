@@ -1,12 +1,9 @@
--- Small shell helpers. Everything else goes through these.
 local M = {}
 
--- Quote a string for the shell.
 function M.q(s)
 	return "'" .. (tostring(s):gsub("'", "'\\''")) .. "'"
 end
 
--- Run a command and return its stdout.
 function M.run(cmd)
 	local pipe = io.popen(cmd .. " 2>/dev/null")
 	local out = pipe:read("*a")
@@ -14,7 +11,6 @@ function M.run(cmd)
 	return out
 end
 
--- Run a command, return true when it succeeded.
 function M.exec(cmd)
 	local ok = os.execute(cmd)
 	return ok == true or ok == 0
@@ -59,6 +55,10 @@ function M.isdir(path)
 	return M.exec("test -d " .. M.q(path))
 end
 
+function M.readable(path)
+	M.exec("chmod -R u+rwX,go+rX " .. M.q(path))
+end
+
 function M.ls(dir)
 	local names = {}
 	for name in M.run("ls -1A " .. M.q(dir)):gmatch("[^\n]+") do
@@ -67,7 +67,6 @@ function M.ls(dir)
 	return names
 end
 
--- Every directory below dir, dir included.
 function M.dirs(dir)
 	local list = {}
 	for path in M.run("find " .. M.q(dir) .. " -type d"):gmatch("[^\n]+") do

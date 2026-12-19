@@ -1,6 +1,4 @@
 draft/
 public/
-src/static/css/
-src/static/fonts/
-src/static/fonts.css
+public-draft/
 node_modules/

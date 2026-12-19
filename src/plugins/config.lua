@@ -1,7 +1,5 @@
--- Settings. Set GIT_REPOS to the folder(s) holding the git repositories,
--- separated by ":" when there is more than one.
 local tree = merodi.config.tree
-local release = merodi.build.mode() == "release"
+local release = merodi.build_mode() == "release"
 
 local roots = {}
 for root in (os.getenv("GIT_REPOS") or ""):gmatch("[^:]+") do
@@ -21,4 +19,12 @@ return {
 	templates = tree.templates,
 	markdown = tree.markdown,
 	plugins = tree.plugins,
+	-- watch mode: when a template changes, only this many commit pages per repo
+	-- are written again (newest first). `merodi hook rebuild` or a release writes the rest.
+	fast = merodi.action() == "watch" or os.getenv("MERODI_FAST") == "1",
+	watch_commits = tonumber(os.getenv("WATCH_COMMITS")) or 5,
+	http = {
+		host = "localhost",
+		port = "3000",
+	},
 }

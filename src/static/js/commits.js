@@ -5,6 +5,7 @@
 
 	const status = document.getElementById("gh-status");
 	const more = document.getElementById("gh-more");
+	if (!status || !more) return;
 
 	const seen = new Set();
 	const days = new Map();
@@ -32,8 +33,9 @@
 	function listFor(day) {
 		let list = days.get(day);
 		if (!list) {
-			const title = document.createElement("h2");
-			title.textContent = day;
+			const title = document.createElement("h3");
+			title.className = "!pt-5 !text-[110%] !text-[var(--ink)]";
+			title.textContent = `| ${day}`;
 			list = document.createElement("ul");
 			status.before(title, list);
 			days.set(day, list);
@@ -42,17 +44,17 @@
 	}
 
 	function add(item) {
-		if (seen.has(item.sha)) {
-			return;
-		}
+		if (seen.has(item.sha)) return;
 		seen.add(item.sha);
 
+		const name = document.createElement("strong");
+		name.textContent = item.repository.name;
+
 		const a = document.createElement("a");
-		a.textContent = item.commit.message.split("\n")[0];
 		a.href = item.html_url;
+		a.append(name, ": " + item.commit.message.split("\n")[0]);
 
 		const row = document.createElement("li");
-		row.style.overflowWrap = "anywhere";
 		row.append(a);
 		listFor(item.commit.author.date.slice(0, 10)).append(row);
 	}
@@ -72,7 +74,7 @@
 			status.textContent = err instanceof TypeError ? "Could not reach GitHub." : err.message;
 		}
 
-		more.hidden = done;
+		more.hidden = done && !failed;
 		more.disabled = false;
 		more.textContent = failed ? "Try again" : "Show more";
 	}
