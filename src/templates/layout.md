@@ -24,7 +24,7 @@
 
 ::: div tight {.flex .justify-around .items-center .mx-12}
 
-![Keiko with glasses num-10](/static/img/keiko-stickers/10.webp)
+{{ keiko_hover() }}
 { .s .l width="100" height="180" class="!hidden min-[560px]:!block" }
 
 ![Keiko down num-1](/static/img/keiko-stickers/1.webp)

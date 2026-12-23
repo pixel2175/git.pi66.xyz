@@ -1,8 +1,9 @@
-package.path = merodi.config.tree.plugins .. "/?.lua;" .. package.path
-
 merodi.enable.GFM()
 merodi.enable.DefinitionList()
 merodi.enable.HTMLAttr()
+
+_G.expose = merodi.jinja.set
+require("components.keiko-blushing")
 
 -- runs before first paint, so a saved theme never flashes (layout.md: {% head theme_boot %})
 merodi.jinja.set("theme_boot", '<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>')
@@ -23,3 +24,4 @@ elseif action == "watch" then
 		merodi.log.die(tostring(err))
 	end
 end
+

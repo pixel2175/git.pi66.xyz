@@ -125,6 +125,9 @@ end
 
 function M.watch_setup()
 	merodi.watch.http(config.http.host, config.http.port)
+	merodi.watch.add_recursive("src")
+	merodi.watch.http_mount("src/static", "/static")
+	merodi.watch.http_mount(merodi.config.tree.draft_dest, "/")
 
 	merodi.watch.add(config.plugins)
 	for _, dir in ipairs({ config.markdown, config.templates, config.static_src }) do
@@ -183,13 +186,17 @@ function M.changed(mode, path)
 	return true
 end
 
-hook("on_start_watching", function()
-	log.info("watching " .. #watch_targets() .. " repo(s) on http://" .. config.http.host .. ":" .. config.http.port)
-	merodi_build()
+hook("on_start_watching", function ()
+	local url = "http://" .. config.http.host .. ":" .. config.http.port
+	merodi.log.info("Start watching on: " .. url)
+
+	if os.execute('xdg-open ' .. url) ~= 0 then
+		merodi.log.warn("failed in open the website")
+	end
 end)
 
 hook("on_file_changed", function(mode, path, server)
-	if M.changed(mode, path) and server then
+	if mode:find("WRITE") and os.execute("merodi build") == 0 then
 		server.reload()
 	end
 end)
