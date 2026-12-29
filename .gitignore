@@ -2,3 +2,5 @@ draft/
 public/
 public-draft/
 node_modules/
+repos
+src/static/css/tailwind.css

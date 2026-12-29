@@ -1,5 +1,5 @@
 local tree = merodi.config.tree
-local release = merodi.build_mode() == "release"
+local release = merodi.build_mode() == "release" or os.getenv("MERODI_RELEASE") == "1"
 
 local roots = {}
 for root in (os.getenv("GIT_REPOS") or ""):gmatch("[^:]+") do
